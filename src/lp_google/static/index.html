@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LP-Google — Password Organizer &amp; Merger</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div>
+        <h1>LP-Google Password Merger</h1>
+        <p class="subtitle">Organize, deduplicate, merge, and review LastPass &amp; Google Password CSVs</p>
+      </div>
+      <div class="privacy-pill" title="Runs strictly on 127.0.0.1 in memory; nothing is uploaded or saved to disk.">
+        <span class="dot"></span> 100% Local &amp; In-Memory
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <details class="guide-box">
+      <summary>How to export from LastPass &amp; Google Password Manager (and re-import)</summary>
+      <div class="guide-grid">
+        <div>
+          <h4>1. Export from LastPass</h4>
+          <p>Open LastPass Vault &rarr; <strong>Advanced Options</strong> &rarr; <strong>Export</strong> &rarr; save as CSV.</p>
+        </div>
+        <div>
+          <h4>2. Export from Google</h4>
+          <p>Go to <code>passwords.google.com</code> (or Chrome Settings &rarr; Password Manager) &rarr; <strong>Settings</strong> &rarr; <strong>Export passwords</strong>.</p>
+        </div>
+        <div>
+          <h4>3. Import Merged List to Google</h4>
+          <p>After downloading <code>google_passwords_merged.csv</code> below, go to <code>passwords.google.com</code> &rarr; <strong>Settings</strong> &rarr; <strong>Import passwords</strong>.</p>
+        </div>
+      </div>
+    </details>
+
+    <section class="card upload-card" id="upload-section">
+      <h2>1. Load Your Password CSV Files</h2>
+      <div class="upload-grid">
+        <label class="dropzone" id="lp-dropzone">
+          <input type="file" id="lp-file" accept=".csv,text/csv" />
+          <span class="dz-title">LastPass CSV</span>
+          <span class="dz-sub" id="lp-filename">Click or drop LastPass export (.csv)</span>
+        </label>
+
+        <label class="dropzone" id="gg-dropzone">
+          <input type="file" id="gg-file" accept=".csv,text/csv" />
+          <span class="dz-title">Google Password Manager CSV</span>
+          <span class="dz-sub" id="gg-filename">Click or drop Google export (.csv)</span>
+        </label>
+      </div>
+
+      <div class="upload-options">
+        <label class="checkbox-label">
+          <input type="checkbox" id="include-folder" />
+          <span>Preserve LastPass folder name inside Google Notes</span>
+        </label>
+        <div class="upload-actions">
+          <button class="btn btn-primary" id="analyze-btn" disabled>Analyze &amp; Merge</button>
+        </div>
+      </div>
+      <div class="error-banner hidden" id="error-banner"></div>
+    </section>
+
+    <section id="results-section" class="hidden">
+      <div class="stats-grid" id="stats-grid"></div>
+
+      <div class="export-bar card">
+        <div class="export-info">
+          <strong id="export-summary">Ready to export</strong>
+          <span class="muted" id="conflict-warning"></span>
+        </div>
+        <div class="export-actions">
+          <button class="btn btn-secondary" id="clear-btn">Clear &amp; Start Over</button>
+          <button class="btn btn-primary" id="export-btn">Download Merged Google CSV</button>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="conflicts">Conflicts <span class="badge" id="badge-conflicts">0</span></button>
+        <button class="tab" data-tab="merged">Merged List <span class="badge" id="badge-merged">0</span></button>
+        <button class="tab" data-tab="notes">Secure Notes <span class="badge" id="badge-notes">0</span></button>
+        <button class="tab" data-tab="review">Password Review <span class="badge" id="badge-review">0</span></button>
+      </div>
+
+      <div class="tab-panel active" id="panel-conflicts">
+        <div class="panel-toolbar" id="conflicts-toolbar">
+          <span class="muted">Entries with the same site &amp; username but different passwords:</span>
+          <div class="btn-group">
+            <button class="btn btn-sm" data-bulk="keep_google">Keep All Google</button>
+            <button class="btn btn-sm" data-bulk="keep_lastpass">Keep All LastPass</button>
+            <button class="btn btn-sm" data-bulk="keep_both">Keep Both for All</button>
+          </div>
+        </div>
+        <div id="conflicts-list"></div>
+      </div>
+
+      <div class="tab-panel" id="panel-merged">
+        <div class="panel-toolbar">
+          <input type="search" id="search-input" class="input" placeholder="Search by site, domain, username, or folder..." />
+          <select id="source-filter" class="input">
+            <option value="all">All Sources</option>
+            <option value="google">Google only</option>
+            <option value="lastpass">LastPass only</option>
+            <option value="merged">Merged (deduped)</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 36px;">Keep</th>
+                <th>Name</th>
+                <th>Domain / URL</th>
+                <th>Username</th>
+                <th>Password</th>
+                <th>Folder / Note</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody id="merged-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="panel-notes">
+        <div class="panel-toolbar">
+          <span class="muted">LastPass Secure Notes are separated so they don't clutter Google Password Manager.</span>
+          <button class="btn btn-sm btn-secondary" id="export-notes-btn">Download Secure Notes CSV</button>
+        </div>
+        <div id="notes-list"></div>
+      </div>
+
+      <div class="tab-panel" id="panel-review">
+        <div class="review-summary" id="review-summary"></div>
+        <div id="reused-groups-container"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Severity</th>
+                <th>Category</th>
+                <th>Site</th>
+                <th>Username</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="review-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
